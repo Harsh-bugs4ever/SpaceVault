@@ -1,0 +1,25 @@
+# Push a tag such as v1.0.0 to build, test and create a DRAFT release. You publish it by hand.
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: pwsh
+        run: .\build.ps1 -TestIn "$env:RUNNER_TEMP\sv-test" -Version $env:GITHUB_REF_NAME.TrimStart('v')
+      - name: Installer
+        shell: pwsh
+        run: .\installer\build-installer.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          gh release create $env:GITHUB_REF_NAME "dist\SpaceVault-Setup-$v.exe" dist\SpaceVault.exe dist\SHA256SUMS.txt --draft --title "SpaceVault $v" --notes-file RELEASE_NOTES.md
